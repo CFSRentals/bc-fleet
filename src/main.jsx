@@ -1,52 +1,320 @@
-import React,{useMemo,useState}from'react';
-import{createRoot}from'react-dom/client';
-import{Activity,BarChart3,Boxes,Building2,Camera,ClipboardCheck,Gauge,Home,Menu,Search,Settings,ShieldCheck,Truck,Wrench,X}from'lucide-react';
-import'./styles.css';
 
-const demoAssets=[
-{tag:'0005',name:'Concrete Floor Grinder',type:'Grinder',status:'Rented',customer:'Big Tex Storage',checkedOut:'2026-06-24',due:'2026-06-28',health:82},
-{tag:'0021',name:'F36 Vacuum',type:'Vacuum',status:'Rented',customer:'ABC Flooring',checkedOut:'2026-06-25',due:'2026-06-27',health:96},
-{tag:'0011',name:'GX630 Generator',type:'Generator',status:'Available',customer:'',checkedOut:'',due:'',health:91},
-{tag:'0015',name:'Propane Tank',type:'Propane Tank',status:'Available',customer:'',checkedOut:'',due:'',health:88},
-{tag:'0038',name:'Auto Scrubber',type:'Autoscrubber',status:'Under Repair',customer:'',checkedOut:'',due:'',health:54}
+import React, { useMemo, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BarChart3, Boxes, CheckCircle2, FileUp, Home, Menu, Moon, Package, Plus, Search, Settings, Sun, Truck, Users, Wrench, X } from 'lucide-react';
+import './styles.css';
+
+const initialData = { assets: [], customers: [], parts: [], rentals: [], repairs: [] };
+
+const nav = [
+  ['dashboard', Home, 'Dashboard'],
+  ['assets', Boxes, 'Assets'],
+  ['customers', Users, 'Customers'],
+  ['parts', Package, 'Parts'],
+  ['rentals', Truck, 'Rentals'],
+  ['repairs', Wrench, 'Repairs'],
+  ['imports', FileUp, 'Import'],
+  ['reports', BarChart3, 'Reports'],
+  ['settings', Settings, 'Settings']
 ];
-const demoRepairs=[
-{id:'RT-1042',tag:'0038',issue:'Brush motor not engaging',status:'Open',priority:'High'},
-{id:'RT-1041',tag:'0005',issue:'Check belt tension',status:'Waiting on Parts',priority:'Medium'},
-{id:'RT-1039',tag:'0021',issue:'Replace hose cuff',status:'Complete',priority:'Low'}
-];
-const nav=[['dashboard',Home,'Dashboard'],['assets',Boxes,'Assets'],['rentals',Truck,'Rentals'],['repairs',Wrench,'Repairs'],['inspections',ClipboardCheck,'Inspections'],['photos',Camera,'Photos'],['reports',BarChart3,'Reports'],['admin',Settings,'Admin']];
 
-function App(){
-const[page,setPage]=useState('dashboard'),[menuOpen,setMenuOpen]=useState(false),[query,setQuery]=useState('');
-const results=useMemo(()=>{const q=query.trim().toLowerCase();return q?demoAssets.filter(a=>`${a.tag} ${a.name} ${a.type} ${a.status} ${a.customer}`.toLowerCase().includes(q)):[]},[query]);
-return <div className="app">
-<aside className={menuOpen?'side open':'side'}>
-<div className="brand"><div className="mark">BC</div><div><b>BC Fleet</b><small>by BC Digital</small></div><button className="closeSide" onClick={()=>setMenuOpen(false)}><X size={18}/></button></div>
-<nav>{nav.map(([id,Icon,label])=><button key={id} className={page===id?'active':''} onClick={()=>{setPage(id);setMenuOpen(false)}}><Icon size={20}/>{label}</button>)}</nav>
-<div className="sideFoot"><ShieldCheck size={18}/><span>Commercial fleet platform</span></div>
-</aside>
-<main>
-<header className="topbar"><button className="hamburger" onClick={()=>setMenuOpen(true)}><Menu/></button><div className="search"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Universal search: asset, customer, repair..."/></div><button className="primaryBtn">New Rental</button></header>
-{query&&<section className="searchResults"><h3>Search Results</h3>{results.length?results.map(a=><AssetRow key={a.tag} asset={a}/>):<p className="muted">No matching assets.</p>}</section>}
-{!query&&page==='dashboard'&&<Dashboard/>}
-{!query&&page==='assets'&&<Assets/>}
-{!query&&page==='rentals'&&<Rentals/>}
-{!query&&page==='repairs'&&<Repairs/>}
-{!query&&page==='inspections'&&<Placeholder title="Inspections" icon={ClipboardCheck} text="Return inspections, damage notes, customer signatures, and condition photos."/>}
-{!query&&page==='photos'&&<Placeholder title="Photos" icon={Camera} text="Asset photos, return photos, damage photos, repair photos, and signature images."/>}
-{!query&&page==='reports'&&<Reports/>}
-{!query&&page==='admin'&&<Placeholder title="Admin" icon={Settings} text="Users, roles, company settings, billing, integrations, imports, and audit controls."/>}
-</main></div>}
+function App() {
+  const [theme, setTheme] = useState(() => localStorage.getItem('bcTheme') || 'light');
+  const [page, setPage] = useState('dashboard');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [companyName, setCompanyName] = useState(() => localStorage.getItem('bcCompanyName') || '');
+  const [data, setData] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('bcFleetDemoData')) || initialData; }
+    catch { return initialData; }
+  });
 
-function Dashboard(){const rented=demoAssets.filter(a=>a.status==='Rented'),available=demoAssets.filter(a=>a.status==='Available'),underRepair=demoAssets.filter(a=>a.status==='Under Repair');return <div className="page"><div className="pageTitle"><div><h1>Fleet Command Center</h1><p>Track rentals, repairs, inspections, photos, and asset health from one dashboard.</p></div><button className="ghostBtn"><Activity size={18}/>Live Activity</button></div><div className="metrics"><Metric title="Currently Rented" value={rented.length} icon={Truck}/><Metric title="Available Assets" value={available.length} icon={Boxes}/><Metric title="Open Repairs" value={underRepair.length+1} icon={Wrench} tone="orange"/><Metric title="Avg Asset Health" value="82%" icon={Gauge} tone="green"/></div><div className="grid"><section className="card"><h2>Rented Equipment</h2>{rented.map(a=><AssetRow key={a.tag} asset={a}/>)}</section><section className="card"><h2>Recent Repairs</h2>{demoRepairs.map(r=><RepairRow key={r.id} r={r}/>)}</section></div></div>}
-function Assets(){return <div className="page"><div className="pageTitle"><div><h1>Assets</h1><p>Commercial-grade tracking with repair history, rental history, photos, and health scoring.</p></div><button className="primaryBtn">Add Asset</button></div><section className="card">{demoAssets.map(a=><AssetRow key={a.tag} asset={a}/>)}</section></div>}
-function Rentals(){return <div className="page"><div className="pageTitle"><div><h1>Rentals</h1><p>Checkout dates, expected returns, customer grouping, and overdue alerts.</p></div><button className="primaryBtn">Check Out</button></div><section className="card">{demoAssets.filter(a=>a.status==='Rented').map(a=><AssetRow key={a.tag} asset={a}/>)}</section></div>}
-function Repairs(){return <div className="page"><div className="pageTitle"><div><h1>Repairs</h1><p>Work orders, parts, labor, photos, technician notes, and future Acumatica sync.</p></div><button className="primaryBtn">New Repair</button></div><section className="card">{demoRepairs.map(r=><RepairRow key={r.id} r={r}/>)}</section></div>}
-function Reports(){return <div className="page"><div className="pageTitle"><div><h1>Reports</h1><p>Turn fleet data into business decisions.</p></div></div><div className="reportGrid"><ReportCard icon={BarChart3} title="Utilization" text="See which assets make money and which sit unused."/><ReportCard icon={Wrench} title="Repair Cost" text="Find machines that cost too much to keep running."/><ReportCard icon={Gauge} title="Asset Health" text="Score every asset based on repairs, downtime, and rental history."/><ReportCard icon={Building2} title="Customer Activity" text="Track rentals, returns, repairs, and usage by customer."/></div></div>}
-function Placeholder({title,text,icon:Icon}){return <div className="page"><section className="placeholder"><Icon size={54}/><h1>{title}</h1><p>{text}</p><button className="primaryBtn">Build This Module</button></section></div>}
-function Metric({title,value,icon:Icon,tone='blue'}){return <section className={`metric ${tone}`}><div><span>{title}</span><b>{value}</b></div><Icon size={30}/></section>}
-function RepairRow({r}){return <div className="repairRow"><div><b>{r.id}</b><p>{r.tag} — {r.issue}</p></div><span className={`pill ${r.priority.toLowerCase()}`}>{r.status}</span></div>}
-function AssetRow({asset}){return <div className="assetRow"><div className="assetMain"><span className={`status ${asset.status.replace(/\s/g,'')}`}>{asset.status}</span><div><b>{asset.tag}</b><p>{asset.name} · {asset.type}</p></div></div><div className="assetDetails"><div><small>Customer</small><span>{asset.customer||'—'}</span></div><div><small>Checked Out</small><span>{asset.checkedOut||'—'}</span></div><div><small>Expected Return</small><span>{asset.due||'—'}</span></div><div><small>Health</small><span>{asset.health}%</span></div></div></div>}
-function ReportCard({icon:Icon,title,text}){return <section className="reportCard"><Icon size={30}/><h3>{title}</h3><p>{text}</p></section>}
+  function saveData(next) {
+    setData(next);
+    localStorage.setItem('bcFleetDemoData', JSON.stringify(next));
+  }
+
+  function setAppTheme(next) {
+    setTheme(next);
+    localStorage.setItem('bcTheme', next);
+  }
+
+  function saveCompany(name) {
+    setCompanyName(name);
+    localStorage.setItem('bcCompanyName', name);
+  }
+
+  const totals = {
+    assets: data.assets.length,
+    customers: data.customers.length,
+    parts: data.parts.length,
+    rented: data.assets.filter(a => a.status === 'Rented').length,
+    repairs: data.repairs.filter(r => r.status !== 'Complete').length
+  };
+
+  const universalResults = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const assetResults = data.assets
+      .filter(a => `${a.tag} ${a.name} ${a.type} ${a.status} ${a.customer}`.toLowerCase().includes(q))
+      .map(item => ({ type: 'Asset', title: item.tag || 'Asset', subtitle: `${item.name || ''} ${item.customer ? '· ' + item.customer : ''}` }));
+    const customerResults = data.customers
+      .filter(c => `${c.name} ${c.email} ${c.phone}`.toLowerCase().includes(q))
+      .map(item => ({ type: 'Customer', title: item.name || 'Customer', subtitle: item.email || item.phone || '' }));
+    const partResults = data.parts
+      .filter(p => `${p.part_number} ${p.description}`.toLowerCase().includes(q))
+      .map(item => ({ type: 'Part', title: item.part_number || 'Part', subtitle: item.description || '' }));
+    return [...assetResults, ...customerResults, ...partResults].slice(0, 25);
+  }, [query, data]);
+
+  return (
+    <div className={`app ${theme}`}>
+      <aside className={menuOpen ? 'side open' : 'side'}>
+        <div className="brand">
+          <div className="mark">BC</div>
+          <div><b>BC Fleet</b><small>by BC Digital</small></div>
+          <button className="closeSide" onClick={() => setMenuOpen(false)}><X size={18}/></button>
+        </div>
+        <nav>
+          {nav.map(([id, Icon, label]) => (
+            <button key={id} className={page === id ? 'active' : ''} onClick={() => { setPage(id); setMenuOpen(false); setQuery(''); }}>
+              <Icon size={20}/>{label}
+            </button>
+          ))}
+        </nav>
+        <div className="sideFoot">{companyName || 'New Workspace'}</div>
+      </aside>
+
+      <main>
+        <header className="topbar">
+          <button className="hamburger" onClick={() => setMenuOpen(true)}><Menu/></button>
+          <div className="search">
+            <Search size={18}/>
+            <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search assets, customers, parts..." />
+          </div>
+          <button className="themeBtn" onClick={() => setAppTheme(theme === 'light' ? 'dark' : 'light')}>
+            {theme === 'light' ? <Moon size={18}/> : <Sun size={18}/>}
+            {theme === 'light' ? 'Dark' : 'Light'}
+          </button>
+        </header>
+
+        {query ? <SearchResults results={universalResults}/> : (
+          <>
+            {page === 'dashboard' && <Dashboard totals={totals} companyName={companyName} setCompanyName={saveCompany} setPage={setPage}/>}
+            {page === 'assets' && <Module title="Assets" icon={Boxes} items={data.assets} emptyText="No assets yet. Add equipment manually or import a CSV." columns={['tag','name','type','status','customer']} />}
+            {page === 'customers' && <Module title="Customers" icon={Users} items={data.customers} emptyText="No customers yet. Import your customer list or add customers manually." columns={['name','phone','email','company']} />}
+            {page === 'parts' && <Module title="Parts" icon={Package} items={data.parts} emptyText="No parts yet. Import your parts list to enable repair tracking." columns={['part_number','description','price','cost']} />}
+            {page === 'rentals' && <Module title="Rentals" icon={Truck} items={data.rentals} emptyText="No rentals yet. Check out equipment to start rental history." columns={['asset_tag','customer','checked_out','expected_return','status']} />}
+            {page === 'repairs' && <Module title="Repairs" icon={Wrench} items={data.repairs} emptyText="No repair tickets yet. Create repairs from asset records." columns={['ticket','asset_tag','issue','status','priority']} />}
+            {page === 'imports' && <ImportPage data={data} saveData={saveData}/>}
+            {page === 'reports' && <Reports />}
+            {page === 'settings' && <SettingsPage theme={theme} setTheme={setAppTheme} companyName={companyName} setCompanyName={saveCompany}/>}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function Dashboard({ totals, companyName, setCompanyName, setPage }) {
+  const [name, setName] = useState(companyName);
+
+  if (!companyName) {
+    return (
+      <div className="page">
+        <section className="welcome">
+          <div className="badge">New Workspace</div>
+          <h1>Welcome to BC Fleet</h1>
+          <p>Start with a blank slate. Add your company name, then import assets, customers, and parts when you're ready.</p>
+          <div className="setupBox">
+            <input value={name} onChange={e => setName(e.target.value)} placeholder="Company or workspace name" />
+            <button className="primaryBtn" onClick={() => setCompanyName(name || 'My Company')}>Create Workspace</button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page">
+      <div className="pageTitle">
+        <div>
+          <h1>{companyName} Fleet Dashboard</h1>
+          <p>No demo data. This workspace only shows what your company adds.</p>
+        </div>
+        <button className="primaryBtn" onClick={() => setPage('imports')}>Import Data</button>
+      </div>
+
+      <div className="metrics">
+        <Metric title="Assets" value={totals.assets} icon={Boxes}/>
+        <Metric title="Customers" value={totals.customers} icon={Users}/>
+        <Metric title="Parts" value={totals.parts} icon={Package}/>
+        <Metric title="Open Repairs" value={totals.repairs} icon={Wrench}/>
+      </div>
+
+      <section className="card">
+        <h2>Getting Started</h2>
+        <div className="steps">
+          <Step done={totals.assets > 0} text="Import or add assets"/>
+          <Step done={totals.customers > 0} text="Import customers"/>
+          <Step done={totals.parts > 0} text="Import parts"/>
+          <Step done={false} text="Invite users and assign roles"/>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Metric({ title, value, icon: Icon }) {
+  return <section className="metric"><div><span>{title}</span><b>{value}</b></div><Icon size={28}/></section>;
+}
+
+function Step({ done, text }) {
+  return <div className="step">{done ? <CheckCircle2/> : <span className="emptyDot"/>}<span>{text}</span></div>;
+}
+
+function Module({ title, icon: Icon, items, emptyText, columns }) {
+  return (
+    <div className="page">
+      <div className="pageTitle">
+        <div><h1><Icon size={30}/> {title}</h1><p>{items.length ? `${items.length} records` : emptyText}</p></div>
+        <button className="primaryBtn"><Plus size={18}/> Add {title.slice(0, -1)}</button>
+      </div>
+      <section className="card">
+        {!items.length ? <EmptyState text={emptyText}/> : (
+          <div className="tableWrap">
+            <table>
+              <thead><tr>{columns.map(c => <th key={c}>{label(c)}</th>)}</tr></thead>
+              <tbody>{items.map((row, idx) => <tr key={idx}>{columns.map(c => <td key={c}>{String(row[c] ?? '—')}</td>)}</tr>)}</tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function EmptyState({ text }) {
+  return <div className="emptyState"><FileUp size={46}/><h3>Nothing here yet</h3><p>{text}</p></div>;
+}
+
+function ImportPage({ data, saveData }) {
+  function handleFile(kind, file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rows = parseCsv(String(reader.result || ''));
+      const next = { ...data, [kind]: rows };
+      saveData(next);
+      alert(`${rows.length} ${kind} imported into this workspace preview.`);
+    };
+    reader.readAsText(file);
+  }
+
+  return (
+    <div className="page">
+      <div className="pageTitle">
+        <div><h1><FileUp size={30}/> Import Data</h1><p>Import CSV files for assets, customers, and parts.</p></div>
+      </div>
+      <div className="importGrid">
+        <ImportCard title="Import Assets" example="tag,name,type,status,customer" onFile={file => handleFile('assets', file)}/>
+        <ImportCard title="Import Customers" example="name,phone,email,company" onFile={file => handleFile('customers', file)}/>
+        <ImportCard title="Import Parts" example="part_number,description,price,cost" onFile={file => handleFile('parts', file)}/>
+      </div>
+      <section className="card">
+        <h2>Import Notes</h2>
+        <p className="muted">Right now this starter stores imported preview data locally. Next we’ll connect this to Supabase so each company has isolated permanent data.</p>
+      </section>
+    </div>
+  );
+}
+
+function ImportCard({ title, example, onFile }) {
+  return (
+    <section className="importCard">
+      <FileUp size={34}/>
+      <h3>{title}</h3>
+      <p>CSV headers example:</p>
+      <code>{example}</code>
+      <label className="uploadBtn">Choose CSV<input type="file" accept=".csv,text/csv" onChange={e => onFile(e.target.files?.[0])}/></label>
+    </section>
+  );
+}
+
+function SearchResults({ results }) {
+  return (
+    <div className="page">
+      <section className="card">
+        <h2>Search Results</h2>
+        {!results.length ? <p className="muted">No results found.</p> : results.map((r, i) => (
+          <div className="resultRow" key={i}><span>{r.type}</span><b>{r.title}</b><p>{r.subtitle}</p></div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function Reports() {
+  return (
+    <div className="page">
+      <div className="pageTitle"><div><h1><BarChart3 size={30}/> Reports</h1><p>Reports will show utilization, repair costs, asset health, and customer activity once live data is connected.</p></div></div>
+      <section className="card"><EmptyState text="No report data yet. Import assets and rentals to begin reporting."/></section>
+    </div>
+  );
+}
+
+function SettingsPage({ theme, setTheme, companyName, setCompanyName }) {
+  const [name, setName] = useState(companyName);
+  return (
+    <div className="page">
+      <div className="pageTitle"><div><h1>Settings</h1><p>Workspace appearance and company setup.</p></div></div>
+      <section className="card settingsGrid">
+        <div>
+          <h3>Appearance</h3>
+          <div className="toggleGroup">
+            <button className={theme === 'light' ? 'selected' : ''} onClick={() => setTheme('light')}><Sun size={18}/> Light</button>
+            <button className={theme === 'dark' ? 'selected' : ''} onClick={() => setTheme('dark')}><Moon size={18}/> Dark</button>
+          </div>
+        </div>
+        <div>
+          <h3>Workspace Name</h3>
+          <input value={name} onChange={e => setName(e.target.value)} placeholder="Company name"/>
+          <button className="primaryBtn" onClick={() => setCompanyName(name)}>Save Name</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function parseCsv(text) {
+  const lines = text.split(/\r?\n/).filter(Boolean);
+  if (!lines.length) return [];
+  const headers = splitCsvLine(lines[0]).map(h => h.trim());
+  return lines.slice(1).map(line => {
+    const values = splitCsvLine(line);
+    const row = {};
+    headers.forEach((h, i) => row[h] = values[i] ?? '');
+    return row;
+  });
+}
+
+function splitCsvLine(line) {
+  const result = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"' && line[i + 1] === '"') { current += '"'; i++; continue; }
+    if (ch === '"') { inQuotes = !inQuotes; continue; }
+    if (ch === ',' && !inQuotes) { result.push(current); current = ''; continue; }
+    current += ch;
+  }
+  result.push(current);
+  return result;
+}
+
+function label(key) {
+  return key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
+
 createRoot(document.getElementById('root')).render(<App/>);
